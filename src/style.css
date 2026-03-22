@@ -311,6 +311,11 @@ html, body {
   to { opacity: 1; transform: translateY(0); }
 }
 
+@keyframes hintIn {
+  from { opacity: 0; transform: translateX(-4px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
 #editor-container {
   animation: fadeIn 0.8s ease-out 0.1s both;
 }
@@ -321,4 +326,22 @@ html, body {
 
 #toolbar {
   animation: fadeIn 0.6s ease-out 0.5s both;
+}
+
+/* ========== Analysis Hint ========== */
+.status-hint {
+  font-size: 11px;
+  font-weight: 400;
+  font-style: italic;
+  color: var(--secondary-text-color);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.5s ease, visibility 0.5s ease;
+  letter-spacing: 0.3px;
+}
+
+.status-hint.visible {
+  opacity: 0.7;
+  visibility: visible;
+  animation: hintIn 0.4s ease-out both;
 }

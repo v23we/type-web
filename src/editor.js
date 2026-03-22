@@ -6,6 +6,7 @@ export class Editor {
   constructor(editorEl) {
     this.el = editorEl;
     this.onWordCountChange = null;
+    this.onTextChange = null; // Phase 3-1: 由 main.js 接入，用于触发分析
     this._wordCount = 0;
     this._placeholder = '开始书写你的故事…';
 
@@ -21,6 +22,9 @@ export class Editor {
     this.el.addEventListener('input', () => {
       this._updateWordCount();
       this._updatePlaceholderState();
+      if (this.onTextChange) {
+        this.onTextChange(this.getText());
+      }
     });
 
     // 粘贴时只保留纯文本

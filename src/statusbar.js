@@ -1,4 +1,4 @@
-import { presets, presetKeys } from './presets.js';
+import { presets } from './presets.js';
 
 /**
  * 顶部状态栏模块
@@ -18,6 +18,7 @@ export class StatusBar {
         </span>
         <span class="status-item status-scene" id="status-scene">当前背景：草原</span>
         <span class="status-item status-words" id="status-words">0 字</span>
+        <span class="status-item status-hint" id="status-hint"></span>
       </div>
     `;
   }
@@ -37,7 +38,8 @@ export class StatusBar {
   }
 
   setScene(sceneName) {
-    document.getElementById('status-scene').textContent = `当前背景：${sceneName}`;
+    const el = document.getElementById('status-scene');
+    el.textContent = `当前背景：${sceneName}`;
   }
 
   setLocked(locked) {
@@ -48,5 +50,20 @@ export class StatusBar {
 
   setWordCount(count) {
     document.getElementById('status-words').textContent = `${count} 字`;
+  }
+
+  /**
+   * Phase 3-1: 显示识别到的场景提示
+   * @param {string|null} hint  传 null 则清空提示
+   */
+  setAnalysisHint(hint) {
+    const el = document.getElementById('status-hint');
+    if (!hint) {
+      el.textContent = '';
+      el.classList.remove('visible');
+    } else {
+      el.textContent = `识别：${hint}`;
+      el.classList.add('visible');
+    }
   }
 }

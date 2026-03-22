@@ -4,6 +4,14 @@ import { Editor } from './editor.js';
 import { StatusBar } from './statusbar.js';
 import { Toolbar } from './toolbar.js';
 import { presets } from './presets.js';
+import { analyze } from './analyzer.js';
+
+// 防切换节流：8 秒内最多切换一次大背景
+const SWITCH_COOLDOWN_MS = 8000;
+// 停止输入后 2 秒触发分析
+const DEBOUNCE_MS = 2000;
+// 置信度阈值：低于此值不切换
+const CONFIDENCE_THRESHOLD = 0.05;
 
 /**
  * 应用入口
@@ -13,6 +21,8 @@ class App {
     this.currentPresetKey = 'grassland';
     this.autoEnabled = true;
     this.locked = false;
+    this._debounceTimer = null;
+    this._lastSwitchTime = 0;
 
     this._initBackground();
     this._initEditor();
@@ -34,6 +44,14 @@ class App {
     this.editor.onWordCountChange = (count) => {
       this.statusBar.setWordCount(count);
     };
+
+    // Phase 3-1: 文本变化时，debounce 2 秒后触发分析
+    this.editor.onTextChange = (text) => {
+      clearTimeout(this._debounceTimer);
+      this._debounceTimer = setTimeout(() => {
+        this._analyzeAndSync(text);
+      }, DEBOUNCE_MS);
+    };
   }
 
   _initStatusBar() {
@@ -50,6 +68,10 @@ class App {
     this.toolbar.onToggleAuto = (enabled) => {
       this.autoEnabled = enabled;
       this.statusBar.setMode(enabled);
+      if (!enabled) {
+        // 关闭联动时隐藏分析提示
+        this.statusBar.setAnalysisHint(null);
+      }
     };
 
     this.toolbar.onToggleLock = (locked) => {
@@ -60,6 +82,37 @@ class App {
     this.toolbar.onSwitchPreset = (key) => {
       this._switchTo(key);
     };
+  }
+
+  /**
+   * 分析文本并按规则决定是否切换背景
+   */
+  _analyzeAndSync(text) {
+    const result = analyze(text);
+
+    // 无命中 → 清空提示，保留背景
+    if (!result.scene || result.confidence < CONFIDENCE_THRESHOLD) {
+      this.statusBar.setAnalysisHint(null);
+      return;
+    }
+
+    // 显示识别提示（不受 locked / autoEnabled 影响）
+    const hintWords = result.keywords.slice(0, 3).join('、');
+    this.statusBar.setAnalysisHint(hintWords);
+
+    // 联动已关闭或已锁定 → 不切换背景
+    if (!this.autoEnabled || this.locked) return;
+
+    // 场景未变 → 不切换
+    if (result.scene === this.currentPresetKey) return;
+
+    // 硬节流：8 秒内不重复切换
+    const now = Date.now();
+    if (now - this._lastSwitchTime < SWITCH_COOLDOWN_MS) return;
+
+    // 所有条件均通过 → 触发切换
+    this._lastSwitchTime = now;
+    this._switchTo(result.scene);
   }
 
   _switchTo(presetKey) {
