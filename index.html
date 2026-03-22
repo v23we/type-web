@@ -25,6 +25,20 @@
     <div id="toolbar"></div>
   </div>
 
+  <!-- 调试面板 (仅在 URL 含 ?debug=1 时展示，由 JS 控制 display) -->
+  <div id="debug-panel" style="display:none">
+    <div class="debug-header">🔬 分析器调试</div>
+    <div class="debug-row">
+      <label><input type="radio" name="analyzer-mode" value="local" checked /> Local</label>
+      <label><input type="radio" name="analyzer-mode" value="auto" /> Auto</label>
+      <label><input type="radio" name="analyzer-mode" value="ai" /> AI</label>
+    </div>
+    <div class="debug-row">
+      来源：<span id="debug-source">🟢 Local</span>
+    </div>
+    <pre id="debug-result">（等待分析...）</pre>
+  </div>
+
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

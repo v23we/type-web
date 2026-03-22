@@ -4,7 +4,8 @@ import { Editor } from './editor.js';
 import { StatusBar } from './statusbar.js';
 import { Toolbar } from './toolbar.js';
 import { presets } from './presets.js';
-import { analyze } from './analyzer.js';
+import { analyzerProvider } from './analyzer-provider.js';
+import { initDebugPanel } from './debug-panel.js';
 
 // 防切换节流：8 秒内最多切换一次大背景
 const SWITCH_COOLDOWN_MS = 8000;
@@ -28,6 +29,7 @@ class App {
     this._initEditor();
     this._initStatusBar();
     this._initToolbar();
+    this._initDebugPanel();
   }
 
   _initBackground() {
@@ -45,7 +47,7 @@ class App {
       this.statusBar.setWordCount(count);
     };
 
-    // Phase 3-1: 文本变化时，debounce 2 秒后触发分析
+    // Phase 3-1/3-2: 文本变化时，debounce 2 秒后触发分析
     this.editor.onTextChange = (text) => {
       clearTimeout(this._debounceTimer);
       this._debounceTimer = setTimeout(() => {
@@ -69,8 +71,7 @@ class App {
       this.autoEnabled = enabled;
       this.statusBar.setMode(enabled);
       if (!enabled) {
-        // 关闭联动时隐藏分析提示
-        this.statusBar.setAnalysisHint(null);
+        this.statusBar.setAnalysisHint(null, null);
       }
     };
 
@@ -84,21 +85,37 @@ class App {
     };
   }
 
+  _initDebugPanel() {
+    // 仅在 URL 包含 ?debug=1 时激活
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('debug') === '1') {
+      initDebugPanel(analyzerProvider, this.statusBar);
+    }
+  }
+
   /**
-   * 分析文本并按规则决定是否切换背景
+   * 分析文本并按规则决定是否切换背景（Phase 3-2: 改为 async）
    */
-  _analyzeAndSync(text) {
-    const result = analyze(text);
+  async _analyzeAndSync(text) {
+    let result;
+    try {
+      result = await analyzerProvider.analyze(text);
+    } catch (err) {
+      // AI 模式下调用失败（非 auto 模式，不自动回退）
+      console.error('[App] 分析器出错：', err.message);
+      this.statusBar.setAnalysisHint(`分析失败`, 'error');
+      return;
+    }
 
     // 无命中 → 清空提示，保留背景
     if (!result.scene || result.confidence < CONFIDENCE_THRESHOLD) {
-      this.statusBar.setAnalysisHint(null);
+      this.statusBar.setAnalysisHint(null, null);
       return;
     }
 
     // 显示识别提示（不受 locked / autoEnabled 影响）
     const hintWords = result.keywords.slice(0, 3).join('、');
-    this.statusBar.setAnalysisHint(hintWords);
+    this.statusBar.setAnalysisHint(hintWords, result.source);
 
     // 联动已关闭或已锁定 → 不切换背景
     if (!this.autoEnabled || this.locked) return;

@@ -53,17 +53,23 @@ export class StatusBar {
   }
 
   /**
-   * Phase 3-1: 显示识别到的场景提示
-   * @param {string|null} hint  传 null 则清空提示
+   * 显示识别到的场景提示，附带分析来源标签
+   * @param {string|null} hint  关键词文本，传 null 则清空
+   * @param {string|null} source  'local'|'ai'|'fallback'|'error'|null
    */
-  setAnalysisHint(hint) {
+  setAnalysisHint(hint, source) {
     const el = document.getElementById('status-hint');
     if (!hint) {
       el.textContent = '';
       el.classList.remove('visible');
-    } else {
-      el.textContent = `识别：${hint}`;
-      el.classList.add('visible');
+      el.removeAttribute('data-source');
+      return;
     }
+
+    const sourceLabels = { local: 'Local', ai: 'AI', fallback: 'Fallback', error: '!' };
+    const label = source && sourceLabels[source] ? ` [${sourceLabels[source]}]` : '';
+    el.textContent = `识别：${hint}${label}`;
+    el.classList.add('visible');
+    el.setAttribute('data-source', source || 'local');
   }
 }
