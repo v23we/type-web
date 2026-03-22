@@ -1,0 +1,324 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;500&family=Inter:wght@300;400;500&display=swap');
+
+/* ========== Reset & Base ========== */
+*, *::before, *::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  /* Default UI Tokens (will be overwritten by JS on preset change) */
+  --text-color: rgba(255, 255, 255, 0.88);
+  --secondary-text-color: rgba(255, 255, 255, 0.55);
+  --border-color: rgba(255, 255, 255, 0.1);
+  --glass-bg: rgba(255, 255, 255, 0.06);
+  --glass-blur: 24px;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: 'Inter', 'Noto Serif SC', -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ========== Background Canvas ========== */
+#bg-canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+}
+
+/* ========== App Container ========== */
+#app {
+  position: relative;
+  z-index: 1;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* ========== Status Bar (Top) ========== */
+#status-bar {
+  width: 100%;
+  padding: 16px 32px;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.status-bar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  pointer-events: auto;
+}
+
+.status-item {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--secondary-text-color);
+  letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: color 0.8s ease;
+  user-select: none;
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  transition: background-color 0.4s ease, box-shadow 0.4s ease;
+}
+
+.status-dot.active {
+  background-color: #6ee7a0;
+  box-shadow: 0 0 8px rgba(110, 231, 160, 0.5);
+}
+
+.status-dot.inactive {
+  background-color: var(--secondary-text-color);
+  box-shadow: none;
+}
+
+/* ========== Editor Container ========== */
+#editor-container {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 0 32px;
+  min-height: 0;
+}
+
+#editor {
+  width: 100%;
+  max-width: 700px;
+  min-height: 300px;
+  max-height: calc(100vh - 180px);
+  overflow-y: auto;
+  padding: 48px 52px;
+  border-radius: 20px;
+
+  /* 毛玻璃效果使用 CSS 变量动态调整 */
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+
+  /* 边框 */
+  border: 1px solid var(--border-color);
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+
+  /* 文字 */
+  font-family: 'Noto Serif SC', 'Inter', serif;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 2.2;
+  color: var(--text-color);
+  letter-spacing: 0.5px;
+
+  /* 编辑 */
+  outline: none;
+  caret-color: var(--text-color);
+  transition: background 0.8s ease, box-shadow 0.8s ease, color 0.8s ease, border-color 0.8s ease, filter 0.8s ease, backdrop-filter 0.8s ease;
+  word-break: break-word;
+}
+
+#editor:focus {
+  /* focus 强调 */
+  box-shadow:
+    0 8px 40px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* Placeholder */
+#editor.is-empty::before {
+  content: attr(data-placeholder);
+  color: var(--secondary-text-color);
+  font-style: italic;
+  pointer-events: none;
+  position: absolute;
+}
+
+/* 自定义滚动条 */
+#editor::-webkit-scrollbar {
+  width: 4px;
+}
+
+#editor::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#editor::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 4px;
+}
+
+#editor::-webkit-scrollbar-thumb:hover {
+  background: var(--secondary-text-color);
+}
+
+/* ========== Toolbar (Bottom) ========== */
+#toolbar {
+  width: 100%;
+  padding: 16px 32px 24px;
+  z-index: 10;
+}
+
+.toolbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.toolbar-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 12px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--secondary-text-color);
+  font-family: 'Inter', 'Noto Serif SC', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  border: 1px solid var(--border-color);
+  user-select: none;
+}
+
+.toolbar-btn:hover {
+  color: var(--text-color);
+  border-color: var(--text-color);
+}
+
+.toolbar-btn.active {
+  background: var(--border-color);
+  color: var(--text-color);
+}
+
+.toolbar-btn.inactive {
+  opacity: 0.7;
+}
+
+.toolbar-btn svg {
+  flex-shrink: 0;
+  transition: stroke 0.8s ease;
+}
+
+/* ========== Preset Menu ========== */
+.toolbar-btn-group {
+  position: relative;
+}
+
+.preset-menu {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%) scale(0.95);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(1.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  border: 1px solid var(--border-color);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  min-width: 140px;
+  z-index: 100;
+}
+
+.preset-menu.open {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) scale(1);
+}
+
+.preset-menu-item {
+  display: block;
+  width: 100%;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--secondary-text-color);
+  font-family: 'Inter', 'Noto Serif SC', sans-serif;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.preset-menu-item:hover {
+  background: var(--border-color);
+  color: var(--text-color);
+}
+
+/* ========== Responsive ========== */
+@media (max-width: 768px) {
+  #editor {
+    padding: 32px 28px;
+    font-size: 16px;
+    max-width: 100%;
+    border-radius: 16px;
+  }
+
+  .status-bar-inner {
+    gap: 12px;
+  }
+
+  .status-item {
+    font-size: 12px;
+  }
+
+  .toolbar-btn span {
+    display: none;
+  }
+
+  .toolbar-btn {
+    padding: 10px;
+    border-radius: 10px;
+  }
+}
+
+/* ========== Animations ========== */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+#editor-container {
+  animation: fadeIn 0.8s ease-out 0.1s both;
+}
+
+#status-bar {
+  animation: fadeIn 0.6s ease-out 0.3s both;
+}
+
+#toolbar {
+  animation: fadeIn 0.6s ease-out 0.5s both;
+}
