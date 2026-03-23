@@ -28,7 +28,7 @@ export const presets = {
     name: '雨夜',
     gradientColors: ['#1a1f3d', '#2d3a5c', '#4a5a7a'],
     particleColor: 'rgba(180, 200, 230, 0.5)',
-    particleCount: 150, // 雨滴多一些
+    particleCount: 0, // 彻底关闭旧版雨滴，交由 webgl-shader 实现
     particleMinSize: 1,
     particleMaxSize: 2,
     particleSpeed: 4.5,
