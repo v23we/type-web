@@ -21,8 +21,8 @@ export const presets = {
     textColor: 'rgba(20, 40, 20, 0.9)',
     secondaryTextColor: 'rgba(20, 40, 20, 0.6)',
     borderColor: 'rgba(40, 80, 40, 0.15)',
-    glassBg: 'rgba(255, 255, 255, 0.25)',
-    glassBlur: '16px'
+    glassBg: 'rgba(255, 255, 255, 0.65)',
+    glassBlur: '40px'
   },
   rainy_city: {
     name: '雨夜',
@@ -42,8 +42,8 @@ export const presets = {
     textColor: 'rgba(255, 255, 255, 0.88)',
     secondaryTextColor: 'rgba(255, 255, 255, 0.55)',
     borderColor: 'rgba(255, 255, 255, 0.1)',
-    glassBg: 'rgba(20, 20, 30, 0.3)',
-    glassBlur: '24px'
+    glassBg: 'rgba(20, 20, 30, 0.65)',
+    glassBlur: '48px'
   },
   forest: {
     name: '森林',
@@ -63,8 +63,8 @@ export const presets = {
     textColor: 'rgba(230, 255, 230, 0.9)',
     secondaryTextColor: 'rgba(230, 255, 230, 0.5)',
     borderColor: 'rgba(100, 180, 100, 0.15)',
-    glassBg: 'rgba(10, 20, 10, 0.4)',
-    glassBlur: '18px'
+    glassBg: 'rgba(10, 20, 10, 0.7)',
+    glassBlur: '40px'
   },
   ocean: {
     name: '海边',
@@ -84,8 +84,8 @@ export const presets = {
     textColor: 'rgba(255, 255, 255, 0.95)',
     secondaryTextColor: 'rgba(255, 255, 255, 0.65)',
     borderColor: 'rgba(255, 255, 255, 0.15)',
-    glassBg: 'rgba(10, 40, 80, 0.2)',
-    glassBlur: '20px'
+    glassBg: 'rgba(10, 40, 80, 0.55)',
+    glassBlur: '45px'
   },
   sunset_field: {
     name: '黄昏',
@@ -105,8 +105,8 @@ export const presets = {
     textColor: 'rgba(60, 20, 10, 0.9)',
     secondaryTextColor: 'rgba(60, 20, 10, 0.6)',
     borderColor: 'rgba(100, 40, 20, 0.15)',
-    glassBg: 'rgba(255, 200, 150, 0.15)',
-    glassBlur: '16px'
+    glassBg: 'rgba(255, 200, 150, 0.45)',
+    glassBlur: '40px'
   },
   night_room: {
     name: '静夜室内',
@@ -126,8 +126,8 @@ export const presets = {
     textColor: 'rgba(255, 240, 220, 0.85)',
     secondaryTextColor: 'rgba(255, 240, 220, 0.45)',
     borderColor: 'rgba(255, 255, 255, 0.08)',
-    glassBg: 'rgba(0, 0, 0, 0.3)',
-    glassBlur: '30px'
+    glassBg: 'rgba(0, 0, 0, 0.7)',
+    glassBlur: '50px'
   },
   snow: {
     name: '雪天',
@@ -147,8 +147,8 @@ export const presets = {
     textColor: 'rgba(40, 50, 60, 0.9)',
     secondaryTextColor: 'rgba(40, 50, 60, 0.65)',
     borderColor: 'rgba(100, 120, 140, 0.2)',
-    glassBg: 'rgba(255, 255, 255, 0.4)',
-    glassBlur: '12px'
+    glassBg: 'rgba(255, 255, 255, 0.75)',
+    glassBlur: '36px'
   },
   dreamy: {
     name: '梦幻',
@@ -168,8 +168,8 @@ export const presets = {
     textColor: 'rgba(240, 220, 255, 0.9)',
     secondaryTextColor: 'rgba(240, 220, 255, 0.6)',
     borderColor: 'rgba(200, 150, 255, 0.2)',
-    glassBg: 'rgba(40, 20, 60, 0.25)',
-    glassBlur: '20px'
+    glassBg: 'rgba(30, 10, 50, 0.65)',
+    glassBlur: '48px'
   },
 };
 

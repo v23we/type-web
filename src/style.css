@@ -26,13 +26,14 @@ html, body {
 }
 
 /* ========== Background Canvas ========== */
-#bg-canvas {
+#bg-canvas, #bg-webgl-canvas {
   position: fixed;
   top: 0;
   left: 0;
   width: 100vw;
   height: 100vh;
   z-index: 0;
+  pointer-events: none;
 }
 
 /* ========== App Container ========== */
@@ -120,16 +121,17 @@ html, body {
   /* 边框 */
   border: 1px solid var(--border-color);
   box-shadow:
-    0 8px 32px rgba(0, 0, 0, 0.15),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    0 16px 40px rgba(0, 0, 0, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
 
   /* 文字 */
   font-family: 'Noto Serif SC', 'Inter', serif;
   font-size: 18px;
-  font-weight: 400;
+  font-weight: 500;
   line-height: 2.2;
   color: var(--text-color);
   letter-spacing: 0.5px;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.15);
 
   /* 编辑 */
   outline: none;

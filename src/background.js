@@ -1,4 +1,5 @@
 import { presets } from './presets.js';
+import { RainShader } from './rain-shader.js';
 
 /**
  * 全屏 Canvas 背景渲染器
@@ -15,6 +16,13 @@ export class BackgroundRenderer {
     this.transitionStartTime = 0;
     this.animationId = null;
     this.lastTime = 0;
+
+    // WebGL Rain Shader Integration
+    this.webglCanvas = document.getElementById('bg-webgl-canvas');
+    if (this.webglCanvas) {
+      this.rainShader = new RainShader(this.webglCanvas, this.canvas);
+      this.webglCanvas.style.opacity = '0';
+    }
 
     this._resize();
     window.addEventListener('resize', () => this._resize());
@@ -48,6 +56,18 @@ export class BackgroundRenderer {
     this.transitionProgress = 1;
     this._initParticles(preset);
     this._applyCssVariables(preset);
+
+    if (this.rainShader && this.webglCanvas) {
+      if (presetName === 'rainy_city') {
+        this.webglCanvas.style.display = 'block';
+        this.webglCanvas.style.opacity = '1';
+        this.rainShader.start();
+      } else {
+        this.webglCanvas.style.display = 'none';
+        this.webglCanvas.style.opacity = '0';
+        this.rainShader.stop();
+      }
+    }
   }
 
   switchPreset(presetName, duration = 800) {
@@ -65,6 +85,13 @@ export class BackgroundRenderer {
 
     this._initParticlesForTransition(preset);
     this._applyCssVariables(preset);
+
+    if (this.rainShader && this.webglCanvas) {
+      if (presetName === 'rainy_city') {
+        this.webglCanvas.style.display = 'block';
+        this.rainShader.start();
+      }
+    }
   }
 
   _initParticles(preset) {
@@ -177,6 +204,19 @@ export class BackgroundRenderer {
     if (this.transitionProgress < 1 && this.targetPreset) {
       const elapsed = time - this.transitionStartTime;
       this.transitionProgress = Math.min(1, elapsed / this.transitionDuration);
+
+      if (this.rainShader && this.webglCanvas) {
+        const eased = this._easeInOutCubic(this.transitionProgress);
+        if (this.targetPreset.name === presets.rainy_city.name) {
+          this.webglCanvas.style.opacity = eased.toString();
+        } else if (this.currentPreset && this.currentPreset.name === presets.rainy_city.name) {
+          this.webglCanvas.style.opacity = (1 - eased).toString();
+          if (this.transitionProgress >= 1) {
+            this.rainShader.stop();
+            this.webglCanvas.style.display = 'none';
+          }
+        }
+      }
 
       if (this.transitionProgress >= 1) {
         this.currentPreset = { ...this.targetPreset };
