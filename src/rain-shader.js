@@ -400,34 +400,34 @@ export class RainShader {
     setMood(mood) {
         const moods = {
             default: {
-                rain: 0.7,
+                rain: 1.0,
                 wetness: 0.0,
-                tint: [1.0, 1.0, 1.0],
-                clarity: 0.0,
+                tint: [1.2, 1.2, 1.2],
+                clarity: 1.0,
             },
             oppressive: {
                 rain: 2.0,
                 wetness: 1.0,
-                tint: [0.6, 0.65, 0.7],
+                tint: [0.85, 0.9, 0.95],
                 clarity: -1.5,
             },
             touched: {
-                rain: 0.4,
+                rain: 0.7,
                 wetness: 0.5,
-                tint: [1.1, 1.0, 0.95],
+                tint: [1.3, 1.2, 1.15],
                 clarity: 1.0,
             },
             negative: {
                 rain: 0.5,
                 wetness: -0.5,
-                tint: [0.75, 0.8, 0.9],
+                tint: [1.0, 1.05, 1.15],
                 clarity: 0.5,
             },
             positive: {
-                rain: 0.2,
+                rain: 0.3,
                 wetness: -1.0,
-                tint: [1.1, 1.1, 1.2],
-                clarity: 3.0,
+                tint: [1.4, 1.4, 1.5],
+                clarity: 2.0,
             },
         };
         this.targetParams = moods[mood] || moods.default;
