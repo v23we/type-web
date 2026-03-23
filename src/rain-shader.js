@@ -19,6 +19,11 @@ uniform float iTime;
 uniform vec4 iMouse;
 uniform sampler2D iChannel0;
 
+uniform float u_RainIntensity;
+uniform float u_GlassWetness;
+uniform vec3 u_AtmosphereTint;
+uniform float u_BgClarity;
+
 // ============== 原版 Heartfelt Shader 源码开始 ==============
 // Heartfelt - by Martijn Steinrucken aka BigWings - 2017
 // Email:countfrolic@gmail.com Twitter:@The_ArtOfCode
@@ -26,7 +31,7 @@ uniform sampler2D iChannel0;
 
 #define S(a, b, t) smoothstep(a, b, t)
 //#define CHEAP_NORMALS
-#define HAS_HEART
+//#define HAS_HEART
 #define USE_POST_PROCESSING
 
 vec3 N13(float p) {
@@ -137,11 +142,11 @@ void mainImage( out vec4 fragColor, in vec2 fragCoord )
     
     float t = T*.2;
     
-    // 取消点击绑定：不再让鼠标 Y 轴高度接管雨滴密度
-    float rainAmount = sin(T*.05)*.3+.7;
+    // 改为受外部参数控制雨量
+    float rainAmount = max(0.0, u_RainIntensity);
     
-    float maxBlur = mix(3., 6., rainAmount);
-    float minBlur = 2.;
+    float maxBlur = mix(3., 6., rainAmount) - u_BgClarity;
+    float minBlur = mix(2., 0., u_GlassWetness);
     
     float story = 0.;
     float heart = 0.;
@@ -206,7 +211,8 @@ void mainImage( out vec4 fragColor, in vec2 fragCoord )
     #ifdef USE_POST_PROCESSING
     t = (T+3.)*.5;										// make time sync with first lightnoing
     float colFade = sin(t*.2)*.5+.5+story;
-    col *= mix(vec3(1.), vec3(.8, .9, 1.3), colFade);	// subtle color shift
+    // 使用外部氛围冷暖色调插值代替硬编码
+    col *= u_AtmosphereTint;
     float fade = S(0., 10., T);							// fade in at the start
     float lightning = 0.0;				// lightning flicker disabled
     // lightning *= pow(max(0., sin(t+sin(t))), 10.);		// lightning flash
@@ -233,145 +239,284 @@ void main() {
 `;
 
 function compileShader(gl, type, source) {
-  const shader = gl.createShader(type);
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    console.error('Shader compile failed:', gl.getShaderInfoLog(shader));
-    gl.deleteShader(shader);
-    return null;
-  }
-  return shader;
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        console.error('Shader compile failed:', gl.getShaderInfoLog(shader));
+        gl.deleteShader(shader);
+        return null;
+    }
+    return shader;
 }
 
 export class RainShader {
-  constructor(canvas, sourceCanvas) {
-    this.canvas = canvas;
-    // 请求 WebGL2 ដើម្បីគាំទ្រ textureLod
-    this.gl = canvas.getContext('webgl2', { preserveDrawingBuffer: false, alpha: false });
-    if (!this.gl) {
-      console.warn('WebGL2 not supported');
-      return;
+    constructor(canvas, sourceCanvas) {
+        this.canvas = canvas;
+        // 请求 WebGL2 ដើម្បីគាំទ្រ textureLod
+        this.gl = canvas.getContext('webgl2', {
+            preserveDrawingBuffer: false,
+            alpha: false,
+        });
+        if (!this.gl) {
+            console.warn('WebGL2 not supported');
+            return;
+        }
+
+        this.program = null;
+        this.timeLocation = null;
+        this.resLocation = null;
+        this.mouseLocation = null;
+        this.channel0Location = null;
+
+        // Mood Parameter Uniforms
+        this.uRainIntensityLoc = null;
+        this.uGlassWetnessLoc = null;
+        this.uAtmosphereTintLoc = null;
+        this.uBgClarityLoc = null;
+
+        // Smooth Transition State
+        const defaultParams = {
+            rain: 0.7,
+            wetness: 0.0,
+            tint: [1.0, 1.0, 1.0],
+            clarity: 0.0,
+        };
+        this.currentParams = {
+            rain: 0.7,
+            wetness: 0.0,
+            tint: [1.0, 1.0, 1.0],
+            clarity: 0.0,
+        };
+        this.targetParams = {
+            rain: 0.7,
+            wetness: 0.0,
+            tint: [1.0, 1.0, 1.0],
+            clarity: 0.0,
+        };
+
+        this.bgTexture = null;
+        this.sourceCanvas = sourceCanvas;
+
+        this.animationId = null;
+        this.startTime = Date.now();
+        this.mouseX = 0;
+        this.mouseY = 0;
+        this.isMouseDown = 0;
+
+        this._init();
+        this._resize();
+
+        window.addEventListener('resize', () => this._resize());
+        window.addEventListener('mousemove', (e) => {
+            this.mouseX = e.clientX;
+            this.mouseY = window.innerHeight - e.clientY;
+        });
+        // 取消注册 mousedown，防止拖拽影响 shader 时间
+        // window.addEventListener('mousedown', () => this.isMouseDown = 1);
+        // window.addEventListener('mouseup', () => this.isMouseDown = 0);
     }
 
-    this.program = null;
-    this.timeLocation = null;
-    this.resLocation = null;
-    this.mouseLocation = null;
-    this.channel0Location = null;
-    
-    this.bgTexture = null;
-    this.sourceCanvas = sourceCanvas;
-    
-    this.animationId = null;
-    this.startTime = Date.now();
-    this.mouseX = 0;
-    this.mouseY = 0;
-    this.isMouseDown = 0;
+    _init() {
+        const gl = this.gl;
+        const vs = compileShader(gl, gl.VERTEX_SHADER, vsSource);
+        const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSource);
 
-    this._init();
-    this._resize();
-    
-    window.addEventListener('resize', () => this._resize());
-    window.addEventListener('mousemove', (e) => {
-      this.mouseX = e.clientX;
-      this.mouseY = window.innerHeight - e.clientY;
-    });
-    // 取消注册 mousedown，防止拖拽影响 shader 时间
-    // window.addEventListener('mousedown', () => this.isMouseDown = 1);
-    // window.addEventListener('mouseup', () => this.isMouseDown = 0);
-  }
+        if (!vs || !fs) return;
 
-  _init() {
-    const gl = this.gl;
-    const vs = compileShader(gl, gl.VERTEX_SHADER, vsSource);
-    const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSource);
+        this.program = gl.createProgram();
+        gl.attachShader(this.program, vs);
+        gl.attachShader(this.program, fs);
+        gl.linkProgram(this.program);
 
-    if (!vs || !fs) return;
+        if (!gl.getProgramParameter(this.program, gl.LINK_STATUS)) {
+            console.error(
+                'Program link failed:',
+                gl.getProgramInfoLog(this.program),
+            );
+            return;
+        }
 
-    this.program = gl.createProgram();
-    gl.attachShader(this.program, vs);
-    gl.attachShader(this.program, fs);
-    gl.linkProgram(this.program);
+        gl.useProgram(this.program);
 
-    if (!gl.getProgramParameter(this.program, gl.LINK_STATUS)) {
-      console.error('Program link failed:', gl.getProgramInfoLog(this.program));
-      return;
-    }
+        const positionBuffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+        gl.bufferData(
+            gl.ARRAY_BUFFER,
+            new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+            gl.STATIC_DRAW,
+        );
 
-    gl.useProgram(this.program);
+        const positionLoc = gl.getAttribLocation(this.program, 'a_position');
+        gl.enableVertexAttribArray(positionLoc);
+        gl.vertexAttribPointer(positionLoc, 2, gl.FLOAT, false, 0, 0);
 
-    const positionBuffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
-    gl.bufferData(
-      gl.ARRAY_BUFFER,
-      new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
-      gl.STATIC_DRAW
-    );
+        this.timeLocation = gl.getUniformLocation(this.program, 'iTime');
+        this.resLocation = gl.getUniformLocation(this.program, 'iResolution');
+        this.mouseLocation = gl.getUniformLocation(this.program, 'iMouse');
+        this.channel0Location = gl.getUniformLocation(
+            this.program,
+            'iChannel0',
+        );
 
-    const positionLoc = gl.getAttribLocation(this.program, 'a_position');
-    gl.enableVertexAttribArray(positionLoc);
-    gl.vertexAttribPointer(positionLoc, 2, gl.FLOAT, false, 0, 0);
+        this.uRainIntensityLoc = gl.getUniformLocation(
+            this.program,
+            'u_RainIntensity',
+        );
+        this.uGlassWetnessLoc = gl.getUniformLocation(
+            this.program,
+            'u_GlassWetness',
+        );
+        this.uAtmosphereTintLoc = gl.getUniformLocation(
+            this.program,
+            'u_AtmosphereTint',
+        );
+        this.uBgClarityLoc = gl.getUniformLocation(this.program, 'u_BgClarity');
 
-    this.timeLocation = gl.getUniformLocation(this.program, 'iTime');
-    this.resLocation = gl.getUniformLocation(this.program, 'iResolution');
-    this.mouseLocation = gl.getUniformLocation(this.program, 'iMouse');
-    this.channel0Location = gl.getUniformLocation(this.program, 'iChannel0');
-
-    // Create bg texture
-    this.bgTexture = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.bgTexture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  }
-
-  _resize() {
-    if (!this.gl) return;
-    const dpr = window.devicePixelRatio || 1;
-    this.canvas.width = window.innerWidth * dpr;
-    this.canvas.height = window.innerHeight * dpr;
-    this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-  }
-  
-  // 忽略 debug 接口，以便向前兼容我们在 index.html 埋的 checkbox
-  setDebugFlags() {}
-
-  start() {
-    if (!this.gl) return;
-    if (this.animationId) return;
-
-    const render = () => {
-      const time = (Date.now() - this.startTime) / 1000.0;
-      const gl = this.gl;
-      
-      gl.useProgram(this.program);
-      gl.uniform1f(this.timeLocation, time);
-      gl.uniform3f(this.resLocation, this.canvas.width, this.canvas.height, 1.0);
-      gl.uniform4f(this.mouseLocation, this.mouseX, this.mouseY, this.isMouseDown, 0.0);
-      
-      // 上传 2D Canvas 画面并生成 mipmap，以支持 Heartfelt 中的 focus 模糊逻辑
-      if (this.sourceCanvas && this.sourceCanvas.width > 0 && this.sourceCanvas.height > 0) {
-        gl.activeTexture(gl.TEXTURE0);
+        // Create bg texture
+        this.bgTexture = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, this.bgTexture);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.sourceCanvas);
-        gl.generateMipmap(gl.TEXTURE_2D);
-        gl.uniform1i(this.channel0Location, 0);
-      }
-
-      gl.drawArrays(gl.TRIANGLES, 0, 6);
-      
-      this.animationId = requestAnimationFrame(render);
-    };
-
-    render();
-  }
-
-  stop() {
-    if (this.animationId) {
-      cancelAnimationFrame(this.animationId);
-      this.animationId = null;
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(
+            gl.TEXTURE_2D,
+            gl.TEXTURE_MIN_FILTER,
+            gl.LINEAR_MIPMAP_LINEAR,
+        );
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     }
-  }
+
+    _resize() {
+        if (!this.gl) return;
+        const dpr = window.devicePixelRatio || 1;
+        this.canvas.width = window.innerWidth * dpr;
+        this.canvas.height = window.innerHeight * dpr;
+        this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    }
+
+    // 忽略 debug 接口，以便向前兼容我们在 index.html 埋的 checkbox
+    setDebugFlags() {}
+
+    setMood(mood) {
+        const moods = {
+            default: {
+                rain: 0.7,
+                wetness: 0.0,
+                tint: [1.0, 1.0, 1.0],
+                clarity: 0.0,
+            },
+            oppressive: {
+                rain: 2.0,
+                wetness: 1.0,
+                tint: [0.6, 0.65, 0.7],
+                clarity: -1.5,
+            },
+            touched: {
+                rain: 0.4,
+                wetness: 0.5,
+                tint: [1.1, 1.0, 0.95],
+                clarity: 1.0,
+            },
+            negative: {
+                rain: 0.5,
+                wetness: -0.5,
+                tint: [0.75, 0.8, 0.9],
+                clarity: 0.5,
+            },
+            positive: {
+                rain: 0.2,
+                wetness: -1.0,
+                tint: [1.1, 1.1, 1.2],
+                clarity: 3.0,
+            },
+        };
+        this.targetParams = moods[mood] || moods.default;
+    }
+
+    start() {
+        if (!this.gl) return;
+        if (this.animationId) return;
+
+        let lastTimeObj = performance.now();
+
+        const render = (now) => {
+            if (!now) now = performance.now();
+            const time = (Date.now() - this.startTime) / 1000.0;
+            const dt = Math.max(0, Math.min((now - lastTimeObj) / 1000.0, 0.1)); // cap dt to avoid huge jumps
+            lastTimeObj = now;
+            const gl = this.gl;
+
+            // 平滑插值更新当前参数，接近 3-5 秒的缓动 (speed 影响)
+            const lerp = (start, end, amt) => (1 - amt) * start + amt * end;
+            const lerpSpeed = 0.5; // 控制渐变速度
+            const c = this.currentParams;
+            const t = this.targetParams;
+            c.rain = lerp(c.rain, t.rain, lerpSpeed * dt);
+            c.wetness = lerp(c.wetness, t.wetness, lerpSpeed * dt);
+            c.clarity = lerp(c.clarity, t.clarity, lerpSpeed * dt);
+            c.tint[0] = lerp(c.tint[0], t.tint[0], lerpSpeed * dt);
+            c.tint[1] = lerp(c.tint[1], t.tint[1], lerpSpeed * dt);
+            c.tint[2] = lerp(c.tint[2], t.tint[2], lerpSpeed * dt);
+
+            gl.useProgram(this.program);
+            gl.uniform1f(this.timeLocation, time);
+            gl.uniform3f(
+                this.resLocation,
+                this.canvas.width,
+                this.canvas.height,
+                1.0,
+            );
+            gl.uniform4f(
+                this.mouseLocation,
+                this.mouseX,
+                this.mouseY,
+                this.isMouseDown,
+                0.0,
+            );
+
+            // 上传 Mood Uniforms
+            gl.uniform1f(this.uRainIntensityLoc, c.rain);
+            gl.uniform1f(this.uGlassWetnessLoc, c.wetness);
+            gl.uniform1f(this.uBgClarityLoc, c.clarity);
+            gl.uniform3f(
+                this.uAtmosphereTintLoc,
+                c.tint[0],
+                c.tint[1],
+                c.tint[2],
+            );
+
+            // 上传 2D Canvas 画面并生成 mipmap，以支持 Heartfelt 中的 focus 模糊逻辑
+            if (
+                this.sourceCanvas &&
+                this.sourceCanvas.width > 0 &&
+                this.sourceCanvas.height > 0
+            ) {
+                gl.activeTexture(gl.TEXTURE0);
+                gl.bindTexture(gl.TEXTURE_2D, this.bgTexture);
+                gl.texImage2D(
+                    gl.TEXTURE_2D,
+                    0,
+                    gl.RGBA,
+                    gl.RGBA,
+                    gl.UNSIGNED_BYTE,
+                    this.sourceCanvas,
+                );
+                gl.generateMipmap(gl.TEXTURE_2D);
+                gl.uniform1i(this.channel0Location, 0);
+            }
+
+            gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+            this.animationId = requestAnimationFrame(render);
+        };
+
+        render();
+    }
+
+    stop() {
+        if (this.animationId) {
+            cancelAnimationFrame(this.animationId);
+            this.animationId = null;
+        }
+    }
 }
